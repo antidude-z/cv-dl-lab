@@ -1,3 +1,4 @@
+from matplotlib.pylab import isin
 import matplotlib.pyplot as plt
 import torch
 from sklearn.metrics import ConfusionMatrixDisplay
@@ -76,6 +77,8 @@ class UCModel:
 
             if isinstance(self.scheduler, optim.lr_scheduler.ReduceLROnPlateau):
                 self.scheduler.step(val_loss)
+            elif isinstance(self.scheduler, optim.lr_scheduler.CosineAnnealingLR):
+                self.scheduler.step()
 
             if val_loss < best_val_loss:
                 best_val_loss = val_loss
