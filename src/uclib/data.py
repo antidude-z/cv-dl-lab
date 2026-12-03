@@ -52,9 +52,9 @@ class UCImageDataset:
 
         return train_idx, test_idx
 
-    def calculate_normalization(self) -> tuple[Tensor, Tensor]:
-        mean: Tensor = self.__image_data.mean(dim=(0, 2, 3))
-        std: Tensor = self.__image_data.std(dim=(0, 2, 3))
+    def calculate_normalization(self, train_idx: Tensor) -> tuple[Tensor, Tensor]:
+        mean: Tensor = self.__image_data[train_idx].mean(dim=(0, 2, 3))
+        std: Tensor = self.__image_data[train_idx].std(dim=(0, 2, 3))
 
         return mean, std
 
