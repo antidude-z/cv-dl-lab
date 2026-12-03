@@ -1,0 +1,80 @@
+import json
+import logging
+from pathlib import Path
+
+import matplotlib.pyplot as plt
+import mlflow
+import torch
+from torch import nn
+
+logger = logging.getLogger("mlflow")
+logger.setLevel(logging.ERROR)
+
+class UCLogBook:
+    def __init__(self, model: nn.Module) -> None:
+        self.model: nn.Module = model
+        self.experiment_name: str = type(self.model).__name__
+
+        mlflow_dir = Path("../../mlflow")
+        mlflow_dir.mkdir(parents=True, exist_ok=True)
+        
+        artifact_path = mlflow_dir / "mlruns"
+        artifact_path.mkdir(parents=True, exist_ok=True)
+
+        db_path = mlflow_dir / "mlflow.db"
+        mlflow.set_tracking_uri(f"sqlite:///{db_path.resolve()}")
+        mlflow.set_registry_uri(f"sqlite:///{db_path.resolve()}")
+
+        self.state_path = mlflow_dir / 'state.json'
+        if not self.state_path.exists():
+            self.state: dict = {}
+        else:
+            self.state: dict = json.loads(self.state_path.read_text())
+
+        if self.state.get(self.experiment_name) is None:
+            self.state[self.experiment_name] = {'run_id': 0}
+
+        if mlflow.get_experiment_by_name(self.experiment_name) is None:
+            mlflow.create_experiment(
+                name=self.experiment_name,
+                artifact_location=artifact_path.resolve().as_uri(),
+            )
+
+        mlflow.set_experiment(self.experiment_name)
+
+        self.models_to_export: set[str] = set()
+
+    def start(self) -> None:
+        self.state[self.experiment_name]['run_id'] += 1
+        run_id: int = self.state[self.experiment_name]['run_id']
+
+        mlflow.start_run(run_name=f"{self.experiment_name}-{run_id}")
+
+    def stop(self) -> None:
+        self.model.eval()
+        for name in self.models_to_export:
+            p = Path(f"{name}.pth")
+            self.model.load_state_dict(torch.load(p))
+
+            mlflow.pytorch.log_model(pytorch_model=self.model, name=name, serialization_format="pickle")
+            p.unlink()
+
+        self.state_path.write_text(json.dumps(self.state))
+        mlflow.end_run()
+
+    def save_metrics(self, metrics: dict, epoch: int) -> None:
+        mlflow.log_metrics(metrics=metrics, step=epoch + 1)
+
+    def save_plot(self, figure, name: str) -> None:
+        p = Path(f"{name}.png")
+
+        figure.savefig(p, dpi=150, bbox_inches="tight")
+        mlflow.log_artifact(str(p), artifact_path="plots")
+
+        plt.close(figure)
+        p.unlink()
+
+    def save_checkpoint(self, name: str) -> None:
+        torch.save(self.model.state_dict(), f"{name}.pth")
+
+        self.models_to_export.add(name)
