@@ -11,6 +11,23 @@ from torchvision.transforms import v2
 from torchvision.transforms.functional import pil_to_tensor
 
 
+class UCTestImageDataset:
+    def __init__(self, img_dir: Path | str) -> None:
+        self.device: torch.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+        self.filenames: list[str] = []
+
+        image_data: list[Tensor] = []  # Stored in CPU
+        for filename in Path(img_dir).iterdir():
+            image: Image.Image = Image.open(filename).convert("RGB")
+            image_data.append(pil_to_tensor(image))
+            self.filenames.append(filename.name)
+
+        # Move image tensors to GPU
+        self.images: Tensor = torch.stack(image_data).to(self.device) / 255.0
+
+    def __len__(self) -> int:
+        return self.images.numel()
+
 class UCImageDataset:
     def __init__(self, img_dir: Path | str, csv_path: Path | str) -> None:
         self.device: torch.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -21,6 +38,7 @@ class UCImageDataset:
         self.labels: np.ndarray = np.arange(self.num_classes)
 
         class_to_label: dict[str, int] = dict(zip(self.classes, self.labels))
+        self.label_to_class: dict[int, str] = dict(enumerate(self.classes))
 
         label_data: list[int] = self.__data["class"].map(class_to_label)
         self.__label_data: Tensor = torch.tensor(label_data, device=self.device)

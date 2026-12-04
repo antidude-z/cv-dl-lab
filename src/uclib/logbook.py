@@ -3,9 +3,10 @@ import logging
 from pathlib import Path
 
 import matplotlib.pyplot as plt
-import mlflow
 import torch
 from torch import nn
+
+import mlflow
 
 logger = logging.getLogger("mlflow")
 logger.setLevel(logging.ERROR)
@@ -44,11 +45,13 @@ class UCLogBook:
 
         self.models_to_export: set[str] = set()
 
-    def start(self) -> None:
-        self.state[self.experiment_name]['run_id'] += 1
+    def start(self, suffix: str = 'train', continue_previous: bool = False) -> None:
+        if not continue_previous:
+            self.state[self.experiment_name]['run_id'] += 1
+            
         run_id: int = self.state[self.experiment_name]['run_id']
 
-        mlflow.start_run(run_name=f"{self.experiment_name}-{run_id}")
+        mlflow.start_run(run_name=f"{self.experiment_name}-{run_id}-{suffix}")
 
     def stop(self) -> None:
         self.model.eval()
@@ -58,6 +61,8 @@ class UCLogBook:
 
             mlflow.pytorch.log_model(pytorch_model=self.model, name=name, serialization_format="pickle")
             p.unlink()
+            
+        self.models_to_export.clear()
 
         self.state_path.write_text(json.dumps(self.state))
         mlflow.end_run()
