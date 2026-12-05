@@ -70,6 +70,8 @@ class UCModel:
         best_val_preds: Tensor = torch.empty(0)
         best_val_targets: Tensor = torch.empty(0)
 
+        global_metrics = {metric: [] for metric in ['train_loss', 'train_acc', 'val_loss', 'val_acc']}
+
         for epoch in tqdm(range(num_epochs), desc="Training", unit="epoch", total=num_epochs):
             train_loss, train_acc, _, _ = self.__process_epoch(train_loader)
             val_loss, val_acc, val_preds , val_targets = self.__process_epoch(val_loader, eval=True)
@@ -97,12 +99,17 @@ class UCModel:
                     "train_acc": train_acc,
                     "val_loss": val_loss,
                     "val_acc": val_acc,
-                    'best_val_loss': best_val_loss,
+                    "best_val_loss": best_val_loss,
                     "best_val_acc": best_val_acc,
                     "learning_rate": self.optimizer.param_groups[0]["lr"],
                 },
                 epoch=epoch
             )
+
+            global_metrics['train_loss'].append(train_loss)
+            global_metrics['train_acc'].append(train_acc)
+            global_metrics['val_loss'].append(val_loss)
+            global_metrics['val_acc'].append(val_acc)
 
         fig, ax = plt.subplots(figsize=(8, 8))
         ConfusionMatrixDisplay.from_predictions(
@@ -112,8 +119,30 @@ class UCModel:
             display_labels=train_loader.dataset.classes,
             ax=ax
         )
-
         self.logbook.save_plot(fig, "best_val_acc_confusion_matrix")
+
+        epochs = range(num_epochs)
+        fig, axes = plt.subplots(1, 2, figsize=(14, 5))
+
+        axes[0].plot(epochs, global_metrics['train_loss'], label='Train Loss')
+        axes[0].plot(epochs, global_metrics['val_loss'], label='Validation Loss')
+        axes[0].set_title('Training and Validation Loss')
+        axes[0].set_xlabel('Epoch')
+        axes[0].set_ylabel('Loss')
+        axes[0].legend()
+        axes[0].grid(True)
+
+        axes[1].plot(epochs, global_metrics['train_acc'], label='Train Accuracy')
+        axes[1].plot(epochs, global_metrics['val_acc'], label='Validation Accuracy')
+        axes[1].set_title('Training and Validation Accuracy')
+        axes[1].set_xlabel('Epoch')
+        axes[1].set_ylabel('Accuracy')
+        axes[1].legend()
+        axes[1].grid(True)
+
+        plt.tight_layout()
+
+        self.logbook.save_plot(fig, "loss_acc_graphs")
         self.logbook.stop()
 
     def evaluate(self, eval_loader: UCDataLoader) -> None:
