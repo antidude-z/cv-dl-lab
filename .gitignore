@@ -9,6 +9,5 @@ wheels/
 # Virtual environments
 .venv
 
-train/
-test/
+dataset/
 mlflow/

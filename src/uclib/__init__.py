@@ -1,9 +1,15 @@
-from .data import UCDataLoader, UCImageDataset, UCTestImageDataset
+from .data import (
+    StorageType,
+    UCDataLoader,
+    UCDataset,
+    UCLabeledDataset,
+)
 from .model import UCModel
 
 __all__: list[str] = [
+    "StorageType",
     "UCDataLoader",
-    "UCImageDataset",
+    "UCDataset",
+    "UCLabeledDataset",
     "UCModel",
-    "UCTestImageDataset",
 ]
