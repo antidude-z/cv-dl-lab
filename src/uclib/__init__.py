@@ -1,3 +1,4 @@
+from .augment import Letterbox
 from .data import (
     StorageType,
     UCDataLoader,
@@ -7,6 +8,7 @@ from .data import (
 from .model import UCModel
 
 __all__: list[str] = [
+    "Letterbox",
     "StorageType",
     "UCDataLoader",
     "UCDataset",

@@ -1,4 +1,3 @@
-import re
 from collections.abc import Iterator
 from enum import Enum
 from pathlib import Path
@@ -14,8 +13,6 @@ from torchvision.transforms.functional import pil_to_tensor
 
 from .augment import Letterbox
 
-img_pattern: re.Pattern[str] = re.compile(r".*\.(png|jpg|jpeg)")
-
 
 class StorageType(Enum):
     DISK = 0
@@ -23,17 +20,20 @@ class StorageType(Enum):
     GPU = 2
 
 class UCDataset:
-    def __init__(self, img_dir: Path | str, storage_type: StorageType = StorageType.DISK, letterbox: Letterbox | None = None) -> None:
+    def __init__(self, img_dir: Path | str, csv_path: Path | str | None = None, storage_type: StorageType = StorageType.DISK, letterbox: Letterbox | None = None) -> None:
         self.storage_type: StorageType = storage_type
         self.device: torch.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
         self.storage_device: torch.device = self.device if self.storage_type is StorageType.GPU else torch.device('cpu')
         self.letterbox: Letterbox | None = letterbox
 
-        self.data: pd.DataFrame = pd.DataFrame(columns=['file_name'])
-        
-        for file in Path(img_dir).rglob('*'):
-            if img_pattern.match(file.name):
-                self.data.loc[len(self)] = [str(file.absolute())]
+        if csv_path is None:
+            self.data: pd.DataFrame = pd.DataFrame(columns=['file_name'])
+            
+            for file in Path(img_dir).rglob('*'):
+                if file.suffix in {'.jpg', '.jpeg', '.png'}:
+                    self.data.loc[len(self)] = [str(file.absolute())]
+        else:
+            self.data: pd.DataFrame = pd.read_csv(csv_path).drop_duplicates('file_name')
 
         if self.storage_type is not StorageType.DISK:
             images: list[Tensor] = list(self.__gather_images())
@@ -74,7 +74,7 @@ class UCDataset:
 
             return mean, std
 
-        channel_sum: Tensor = torch.zeros(3)
+        channel_sum: Tensor = torch.zeros(3, device=self.storage_device)
         channel_sum_sq: Tensor = torch.zeros_like(channel_sum)
         pixel_count = 0
 
@@ -92,11 +92,7 @@ class UCDataset:
 
 class UCLabeledDataset(UCDataset):
     def __init__(self, img_dir: Path | str, csv_path: Path | str, storage_type: StorageType = StorageType.DISK, letterbox: Letterbox | None = None) -> None:
-        super().__init__(img_dir, storage_type, letterbox)
-
-        df: pd.DataFrame = pd.read_csv(csv_path).drop_duplicates('file_name')
-        class_map = df.set_index('file_name')['class']
-        self.data['class'] = self.data['file_name'].map(class_map)
+        super().__init__(img_dir, csv_path, storage_type, letterbox)
 
         self.classes: np.ndarray = self.data["class"].unique()
         self.num_classes: int = len(self.classes)
@@ -105,7 +101,9 @@ class UCLabeledDataset(UCDataset):
         self.class_to_label: dict[str, int] = dict(zip(self.classes, self.labels))
         self.label_to_class: dict[int, str] = dict(enumerate(self.classes))
 
-        self.data['labels'] = self.data["class"].map(self.class_to_label)
+        if 'labels' not in self.data.columns:
+            self.data['labels'] = self.data["class"].map(self.class_to_label)
+            
         if self.storage_type is not StorageType.DISK:
             self.__label_data: Tensor = torch.tensor(self.data['labels'], device=self.storage_device)
 

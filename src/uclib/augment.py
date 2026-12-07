@@ -8,7 +8,7 @@ class Letterbox:
         self.fill: tuple[int, ...] = fill
 
     def __call__(self, img: Tensor) -> Tensor:
-        w, h = img.size()
+        _, w, h = img.size()
 
         scale: float = self.size / max(w, h)
 
