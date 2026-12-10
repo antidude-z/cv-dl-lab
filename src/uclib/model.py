@@ -136,9 +136,7 @@ class UCModel:
         plt.tight_layout()
 
         self.logbook.save_plot(fig, "loss_acc_graphs")
-        self.logbook.stop()
-
-        self.model.load_state_dict(torch.load("best_acc.pth"))
+        self.logbook.stop(checkpoint="best_acc")
 
     def predict(self, test_loader: UCDataLoader) -> Tensor:
         preds: Tensor = torch.zeros(test_loader.n, dtype=torch.uint8)

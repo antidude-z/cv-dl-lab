@@ -53,15 +53,16 @@ class UCLogBook:
 
         mlflow.start_run(run_name=f"{self.experiment_name}-{run_id}-{suffix}")
 
-    def stop(self) -> None:
+    def stop(self, checkpoint: str) -> None:
         self.model.eval()
         for name in self.models_to_export:
-            p = Path(f"{name}.pth")
-            self.model.load_state_dict(torch.load(p))
-
+            self.model.load_state_dict(torch.load(f"{name}.pth"))
             mlflow.pytorch.log_model(pytorch_model=self.model, name=name, serialization_format="pickle")
-            # p.unlink()
-            
+
+        self.model.load_state_dict(torch.load(f"{checkpoint}.pth"))
+
+        for name in self.models_to_export:
+            Path(f"{name}.pth").unlink()
         self.models_to_export.clear()
 
         self.state_path.write_text(json.dumps(self.state))
