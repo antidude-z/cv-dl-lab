@@ -12,13 +12,12 @@ from .logbook import UCLogBook
 
 
 class UCModel:
-    def __init__(self, model: nn.Module, criterion: nn.Module, optimizer: optim.Optimizer, scheduler: optim.lr_scheduler.LRScheduler) -> None:
+    def __init__(self, model: nn.Module, criterion: nn.Module, optimizer: optim.Optimizer, scheduler: optim.lr_scheduler.LRScheduler | None, experiment_name: str) -> None:
         self.model: nn.Module = model
         self.criterion: nn.Module = criterion
         self.optimizer: optim.Optimizer = optimizer
-        self.scheduler: optim.lr_scheduler.LRScheduler = scheduler
-
-        self.logbook: UCLogBook = UCLogBook(self.model)
+        self.scheduler: optim.lr_scheduler.LRScheduler | None = scheduler
+        self.logbook: UCLogBook = UCLogBook(self.model, experiment_name)
 
     def __process_epoch(self, loader: UCDataLoader, eval: bool = False) -> tuple[float, float, Tensor, Tensor]:
         self.model.train(not eval)

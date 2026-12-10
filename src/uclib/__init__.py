@@ -5,6 +5,7 @@ from .data import (
     UCDataset,
     UCLabeledDataset,
 )
+from .logbook import UCLogBook
 from .model import UCModel
 
 __all__: list[str] = [
@@ -13,5 +14,6 @@ __all__: list[str] = [
     "UCDataLoader",
     "UCDataset",
     "UCLabeledDataset",
+    "UCLogBook",
     "UCModel",
 ]

@@ -12,9 +12,9 @@ logger = logging.getLogger("mlflow")
 logger.setLevel(logging.ERROR)
 
 class UCLogBook:
-    def __init__(self, model: nn.Module) -> None:
+    def __init__(self, model: nn.Module, experiment_name: str) -> None:
         self.model: nn.Module = model
-        self.experiment_name: str = type(self.model).__name__
+        self.experiment_name: str = experiment_name
 
         mlflow_dir = Path("../../mlflow")
         mlflow_dir.mkdir(parents=True, exist_ok=True)
