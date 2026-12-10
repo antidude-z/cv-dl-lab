@@ -1,4 +1,5 @@
 import matplotlib.pyplot as plt
+import numpy as np
 import torch
 from sklearn.metrics import ConfusionMatrixDisplay
 from torch import nn, optim
@@ -23,7 +24,7 @@ class UCModel:
         self.model.train(not eval)
 
         n: int = loader.n
-        device: torch.device = loader.dataset.device
+        device: torch.device = loader.device
 
         loss_sum: Tensor = torch.zeros(1, dtype=torch.float32, device=device)
         predictions: Tensor = torch.zeros(n, dtype=torch.uint8, device=device)
@@ -31,12 +32,14 @@ class UCModel:
 
         with torch.set_grad_enabled(not eval):
             offset: int = 0
-            for images, labels, size in loader:
+            for batch in loader:
+                size: int = batch.size
+
                 if not eval:
                     self.optimizer.zero_grad(set_to_none=True)
 
-                outputs = self.model(images)
-                loss = self.criterion(outputs, labels)
+                outputs = self.model(batch.images)
+                loss = self.criterion(outputs, batch.labels)
 
                 if not eval:
                     loss.backward()
@@ -45,7 +48,7 @@ class UCModel:
                 loss_sum += loss.detach() * size
 
                 predictions[offset:offset + size] = outputs.argmax(dim=1)
-                targets[offset:offset + size] = labels
+                targets[offset:offset + size] = batch.labels
 
                 offset += size
 
@@ -61,7 +64,7 @@ class UCModel:
     def summary(self, input_size: list[int]) -> ModelStatistics:
         return summary(self.model, input_size)
 
-    def train(self, num_epochs: int, train_loader: UCDataLoader, val_loader: UCDataLoader) -> None:
+    def train(self, num_epochs: int, train_loader: UCDataLoader, val_loader: UCDataLoader, class_names: np.ndarray) -> None:
         self.logbook.start()
 
         best_val_loss: float = float("inf")
@@ -70,7 +73,7 @@ class UCModel:
         best_val_preds: Tensor = torch.empty(0)
         best_val_targets: Tensor = torch.empty(0)
 
-        global_metrics = {metric: [] for metric in ['train_loss', 'train_acc', 'val_loss', 'val_acc']}
+        global_metrics: np.ndarray = np.zeros((num_epochs, 2, 2))
 
         for epoch in tqdm(range(num_epochs), desc="Training", unit="epoch", total=num_epochs):
             train_loss, train_acc, _, _ = self.__process_epoch(train_loader)
@@ -106,17 +109,14 @@ class UCModel:
                 epoch=epoch
             )
 
-            global_metrics['train_loss'].append(train_loss)
-            global_metrics['train_acc'].append(train_acc)
-            global_metrics['val_loss'].append(val_loss)
-            global_metrics['val_acc'].append(val_acc)
+            global_metrics[epoch] = np.array([[train_loss, train_acc], [val_loss, val_acc]])
 
         fig, ax = plt.subplots(figsize=(8, 8))
         ConfusionMatrixDisplay.from_predictions(
             best_val_targets.numpy(force=True),
             best_val_preds.numpy(force=True),
             cmap="Blues",
-            display_labels=train_loader.dataset.classes,
+            display_labels=class_names,
             ax=ax
         )
         self.logbook.save_plot(fig, "best_val_acc_confusion_matrix")
@@ -124,42 +124,29 @@ class UCModel:
         epochs = range(num_epochs)
         fig, axes = plt.subplots(1, 2, figsize=(14, 5))
 
-        axes[0].plot(epochs, global_metrics['train_loss'], label='Train Loss')
-        axes[0].plot(epochs, global_metrics['val_loss'], label='Validation Loss')
-        axes[0].set_title('Training and Validation Loss')
-        axes[0].set_xlabel('Epoch')
-        axes[0].set_ylabel('Loss')
-        axes[0].legend()
-        axes[0].grid(True)
-
-        axes[1].plot(epochs, global_metrics['train_acc'], label='Train Accuracy')
-        axes[1].plot(epochs, global_metrics['val_acc'], label='Validation Accuracy')
-        axes[1].set_title('Training and Validation Accuracy')
-        axes[1].set_xlabel('Epoch')
-        axes[1].set_ylabel('Accuracy')
-        axes[1].legend()
-        axes[1].grid(True)
+        for i, name in enumerate(['loss', 'accuracy']):
+            cap: str = name.capitalize()
+            axes[i].plot(epochs, global_metrics[:, 0, i], label=f'Train {cap}')
+            axes[i].plot(epochs, global_metrics[:, 1, i], label=f'Validation {cap}')
+            axes[i].set_title(f'Training and Validation {cap}')
+            axes[i].set_xlabel('Epoch')
+            axes[i].set_ylabel(cap)
+            axes[i].legend()
+            axes[i].grid(True)
 
         plt.tight_layout()
 
         self.logbook.save_plot(fig, "loss_acc_graphs")
         self.logbook.stop()
 
-    def evaluate(self, eval_loader: UCDataLoader) -> None:
-        self.logbook.start('evaluate', continue_previous=True)
+    def predict(self, test_loader: UCDataLoader) -> Tensor:
+        preds: Tensor = torch.zeros(test_loader.n, dtype=torch.uint8)
 
-        test_loss, test_acc, preds, targets = self.__process_epoch(eval_loader, eval=True)
+        self.model.eval()
+        with torch.no_grad():
+            offset: int = 0
+            for batch in test_loader:
+                preds[offset:offset + batch.size] = self.model(batch.images).argmax(dim=1)
+                offset += batch.size
 
-        self.logbook.save_metrics(metrics={"test_loss": test_loss, "test_acc": test_acc}, epoch=1)
-
-        fig, ax = plt.subplots(figsize=(8, 8))
-        ConfusionMatrixDisplay.from_predictions(
-            targets.numpy(force=True),
-            preds.numpy(force=True),
-            cmap="Blues",
-            display_labels=eval_loader.dataset.classes,
-            ax=ax
-        )
-
-        self.logbook.save_plot(fig, "eval_confusion_matrix")
-        self.logbook.stop()
+        return preds

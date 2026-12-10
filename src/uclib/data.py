@@ -1,4 +1,5 @@
 from collections.abc import Iterator
+from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
 
@@ -18,6 +19,17 @@ class StorageType(Enum):
     DISK = 0
     RAM = 1
     GPU = 2
+
+@dataclass
+class Batch:
+    size: int
+    images: Tensor
+    has_labels: bool = False
+    labels: Tensor = field(default_factory=lambda: torch.empty(0))
+
+    def __post_init__(self):
+        if self.labels.numel() == 0:
+            self.labels: Tensor = torch.zeros(self.size)
 
 class UCDataset:
     def __init__(self, img_dir: Path | str, csv_path: Path | str | None = None, storage_type: StorageType = StorageType.DISK, letterbox: Letterbox | None = None) -> None:
@@ -42,9 +54,14 @@ class UCDataset:
     def __len__(self) -> int:
         return self.data.shape[0]
 
-    def __gather_images(self, idx: Tensor | None = None) -> Iterator[Tensor]:
+    def __handle_idx(self, idx: Tensor | None) -> Tensor:
         if idx is None:
-            idx: Tensor = torch.arange(end=len(self), device=self.storage_device)
+            return torch.arange(end=len(self), device=self.storage_device)
+
+        return idx
+
+    def __gather_images(self, idx: Tensor | None = None) -> Iterator[Tensor]:
+        idx: Tensor = self.__handle_idx(idx)
 
         for file in self.data['file_name'].iloc[idx.numpy(force=True)]:
             image: Image.Image = Image.open(file).convert("RGB")
@@ -55,18 +72,18 @@ class UCDataset:
 
             yield image_tensor
 
-    def get_images(self, idx: Tensor | None = None) -> Tensor:
-        if idx is None:
-            idx: Tensor = torch.arange(end=len(self), device=self.storage_device)
+    def __getitem__(self, idx: Tensor | None = None) -> Batch:
+        idx: Tensor = self.__handle_idx(idx)
 
         if self.storage_type is not StorageType.DISK:
-            return self.__images[idx].to(self.device)
+            images: Tensor = self.__images[idx].to(self.device)
+        else:
+            images: Tensor = torch.stack(tensors=list(self.__gather_images(idx))).to(self.device)
 
-        return torch.stack(tensors=list(self.__gather_images(idx))).to(self.device)
+        return Batch(size=images.size(dim=0), images=images)
 
     def calculate_normalization(self, idx: Tensor | None) -> tuple[Tensor, Tensor]:
-        if idx is None:
-            idx: Tensor = torch.arange(end=len(self), device=self.storage_device)
+        idx: Tensor = self.__handle_idx(idx)
 
         if self.storage_type is not StorageType.DISK:
             mean: Tensor = self.__images[idx].mean(dim=(0, 2, 3))
@@ -104,17 +121,19 @@ class UCLabeledDataset(UCDataset):
         if 'labels' not in self.data.columns:
             self.data['labels'] = self.data["class"].map(self.class_to_label)
             
-        if self.storage_type is not StorageType.DISK:
-            self.__label_data: Tensor = torch.tensor(self.data['labels'], device=self.storage_device)
+        # Labels must be stored either in GPU memory or RAM. DISK mode falls back to RAM.
+        self.__label_data: Tensor = torch.tensor(self.data['labels'].to_numpy(), device=self.storage_device)
 
-    def get_labels(self, idx: Tensor | None = None) -> Tensor:
+    def __getitem__(self, idx: Tensor | None = None) -> Batch:
+        batch: Batch = super().__getitem__(idx)
+        batch.has_labels = True
+
         if idx is None:
-            idx: Tensor = torch.arange(end=len(self), device=self.storage_device)
+            batch.labels = self.__label_data.to(self.device)
+        else:
+            batch.labels = self.__label_data[idx].to(self.device)
 
-        if self.storage_type is not StorageType.DISK:
-            return self.__label_data[idx].to(self.device)
-
-        return torch.tensor(self.data['labels'].iloc[idx.numpy(force=True)].tolist(), device=self.device)
+        return batch
 
     def train_test_split(self, test_size: float) -> tuple[Tensor, Tensor]:
         _train_idx, _test_idx = train_test_split(
@@ -130,19 +149,24 @@ class UCLabeledDataset(UCDataset):
         return train_idx, test_idx
 
 class UCDataLoader:
-    def __init__(self, dataset: UCLabeledDataset, idx: Tensor, batch_size: int, transform: v2.Transform | None = None, permute: bool = False, drop_last: bool = True) -> None:
-        self.dataset: UCLabeledDataset = dataset
-        self.idx: Tensor = idx
+    def __init__(self, dataset: UCDataset, batch_size: int, idx: Tensor | None = None, transform: v2.Transform | None = None, permute: bool = False, drop_last: bool = True) -> None:
+        self.__dataset: UCDataset = dataset
         self.batch_size: int = batch_size
         self.transform: v2.Transform | None = transform
         self.permute: bool = permute
         self.drop_last: bool = drop_last
+        self.device: torch.device = self.__dataset.device
+
+        if idx is not None:
+            self.idx: Tensor = idx
+        else:
+            self.idx: Tensor = torch.arange(end=len(self.__dataset), device=self.__dataset.storage_device)
 
         self.n: int = self.idx.numel()
-
-    def __iter__(self) -> Iterator[tuple[Tensor, Tensor, int]]:
+        
+    def __iter__(self) -> Iterator[Batch]:
         if self.permute:
-            perm: Tensor = torch.randperm(self.n, device=self.dataset.storage_device)
+            perm: Tensor = torch.randperm(self.n, device=self.__dataset.storage_device)
             order: Tensor = self.idx[perm]
         else:
             order: Tensor = self.idx
@@ -153,13 +177,12 @@ class UCDataLoader:
             batches = batches[:-1]
 
         for batch_indices in batches:
-            images: Tensor = self.dataset.get_images(batch_indices)
-            labels: Tensor = self.dataset.get_labels(batch_indices)
+            batch: Batch = self.__dataset[batch_indices]
 
             if self.transform is not None:
-                images = self.transform(images)
+                batch.images = self.transform(batch.images)
 
-            yield images, labels, labels.size(dim=0)
+            yield batch
 
     def __len__(self) -> int:
         if self.drop_last:
