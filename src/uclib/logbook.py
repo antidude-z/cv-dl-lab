@@ -60,7 +60,7 @@ class UCLogBook:
             self.model.load_state_dict(torch.load(p))
 
             mlflow.pytorch.log_model(pytorch_model=self.model, name=name, serialization_format="pickle")
-            p.unlink()
+            # p.unlink()
             
         self.models_to_export.clear()
 
