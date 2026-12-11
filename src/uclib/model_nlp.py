@@ -64,7 +64,7 @@ class UCModelNLP:
             targets
         )
 
-    def __make_confusion_matrix(self, name: str, targets: Tensor, preds: Tensor, class_names: np.ndarray):
+    def __make_confusion_matrix(self, name: str, targets: Tensor, preds: Tensor, class_names: list[str]):
         fig, ax = plt.subplots(figsize=(8, 8))
         ConfusionMatrixDisplay.from_predictions(
             y_true=targets.numpy(force=True),
@@ -89,7 +89,7 @@ class UCModelNLP:
     def summary(self) -> ModelStatistics:
         return summary(self.model)
 
-    def train(self, num_epochs: int, train_loader: DataLoader, val_loader: DataLoader, class_names: np.ndarray) -> None:
+    def train(self, num_epochs: int, train_loader: DataLoader, val_loader: DataLoader, class_names: list[str]) -> None:
         self.logbook.start()
 
         best_val_loss: float = float("inf")
@@ -163,7 +163,7 @@ class UCModelNLP:
         self.logbook.save_plot(figure=fig, name="training_graphs")
         self.logbook.stop(checkpoint="best")
 
-    def predict(self, test_loader: DataLoader, class_names: np.ndarray) -> None:
+    def predict(self, test_loader: DataLoader, class_names: list[str]) -> None:
         self.logbook.start(suffix='test', continue_previous=True)
 
         test_loss, test_acc, test_preds , test_targets = self.__process_epoch(test_loader, eval=True)
