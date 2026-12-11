@@ -112,13 +112,13 @@ class UCModel:
 
         fig, ax = plt.subplots(figsize=(8, 8))
         ConfusionMatrixDisplay.from_predictions(
-            best_val_targets.numpy(force=True),
-            best_val_preds.numpy(force=True),
+            y_true=best_val_targets.numpy(force=True),
+            y_pred=best_val_preds.numpy(force=True),
             cmap="Blues",
             display_labels=class_names,
             ax=ax
         )
-        self.logbook.save_plot(fig, "best_val_acc_confusion_matrix")
+        self.logbook.save_plot(figure=fig, name="best_val_acc_confusion_matrix")
 
         epochs = range(num_epochs)
         fig, axes = plt.subplots(1, 2, figsize=(14, 5))
@@ -135,7 +135,7 @@ class UCModel:
 
         plt.tight_layout()
 
-        self.logbook.save_plot(fig, "loss_acc_graphs")
+        self.logbook.save_plot(figure=fig, name="loss_acc_graphs")
         self.logbook.stop(checkpoint="best_acc")
 
     def predict(self, test_loader: UCDataLoader) -> Tensor:

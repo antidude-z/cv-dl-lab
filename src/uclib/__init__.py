@@ -7,6 +7,7 @@ from .data import (
 )
 from .logbook import UCLogBook
 from .model import UCModel
+from .model_nlp import UCModelNLP
 
 __all__: list[str] = [
     "Letterbox",
@@ -16,4 +17,5 @@ __all__: list[str] = [
     "UCLabeledDataset",
     "UCLogBook",
     "UCModel",
+    "UCModelNLP",
 ]
