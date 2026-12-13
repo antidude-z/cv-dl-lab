@@ -27,7 +27,7 @@ scale: 0.5
 fliplr: 0.5
 flipud: 0.5
 
-mosaic: 0.5
+mosaic: 1.0
 
 # Detection parameters
 conf: 0.01
