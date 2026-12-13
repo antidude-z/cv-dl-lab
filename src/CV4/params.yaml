@@ -1,0 +1,37 @@
+# Training parameters
+epochs: 10
+patience: 40
+batch: 2
+imgsz: 640
+lr0: 0.01
+optimizer: auto
+device: "0"
+
+# Logging
+workers: 8
+save_period: 10
+save: true
+plots: true
+verbose: false
+
+# Augmentations
+hsv_h: 0.015
+hsv_s: 0.7
+hsv_v: 0.4
+
+degrees: 10.0
+translate: 0.1
+scale: 0.3
+fliplr: 0.5
+
+mosaic: 1.0
+mixup: 0.1
+copy_paste: 0.1
+
+# Detection parameters
+conf: 0.01
+iou: 0.6
+# max_det: 500
+
+# Cache
+cache: ram
