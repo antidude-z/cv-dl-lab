@@ -1,10 +1,12 @@
 # Training parameters
-epochs: 10
-patience: 40
-batch: 2
+epochs: 100
+patience: 30
+batch: 24
 imgsz: 640
-lr0: 0.01
-optimizer: auto
+optimizer: "AdamW"
+lr0: 0.0001
+lrf: 0.01
+cos_lr: true
 device: "0"
 
 # Logging
@@ -16,17 +18,18 @@ verbose: false
 
 # Augmentations
 hsv_h: 0.015
-hsv_s: 0.7
-hsv_v: 0.4
+hsv_s: 0.8
+hsv_v: 0.5
 
-degrees: 10.0
-translate: 0.1
-scale: 0.3
+degrees: 25.0
+translate: 0.25
+scale: 0.7
 fliplr: 0.5
+flipud: 0.5
 
-mosaic: 1.0
-mixup: 0.1
-copy_paste: 0.1
+mosaic: 0.7
+# mixup: 0.3
+# copy_paste: 0.1
 
 # Detection parameters
 conf: 0.01
