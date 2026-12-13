@@ -1,14 +1,14 @@
 # Training parameters
-epochs: 100
-patience: 25
+epochs: 180
+patience: 40
 batch: 2
-imgsz: 640
+imgsz: 768
 lr0: 0.01
 optimizer: auto
 device: "0"
 
 # Logging
-workers: 1
+workers: 8
 save_period: 10
 save: true
 plots: true
@@ -29,7 +29,7 @@ mixup: 0.1
 copy_paste: 0.1
 
 # Detection parameters
-conf: 0.25
+conf: 0.01
 iou: 0.6
 # max_det: 500
 
