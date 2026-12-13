@@ -44,14 +44,19 @@ class UCLogBook:
         mlflow.set_experiment(self.experiment_name)
 
         self.models_to_export: set[str] = set()
+        self.last_run_name: str | None = None
 
-    def start(self, suffix: str = 'train', continue_previous: bool = False) -> None:
+    def start(self, suffix: str | None = 'train', continue_previous: bool = False) -> None:
         if not continue_previous:
             self.state[self.experiment_name]['run_id'] += 1
             
         run_id: int = self.state[self.experiment_name]['run_id']
+        if suffix is not None:
+            self.last_run_name = f"{self.experiment_name}-{run_id}-{suffix}"
+        else:
+            self.last_run_name = f"{self.experiment_name}-{run_id}"
 
-        mlflow.start_run(run_name=f"{self.experiment_name}-{run_id}-{suffix}")
+        mlflow.start_run(run_name=self.last_run_name)
 
     def stop(self, checkpoint: str | None = None) -> None:
         self.model.eval()
