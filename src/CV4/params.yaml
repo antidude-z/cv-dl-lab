@@ -18,23 +18,20 @@ verbose: false
 
 # Augmentations
 hsv_h: 0.015
-hsv_s: 0.8
-hsv_v: 0.5
+hsv_s: 0.5
+hsv_v: 0.3
 
 degrees: 25.0
-translate: 0.25
-scale: 0.7
+translate: 0.1
+scale: 0.5
 fliplr: 0.5
 flipud: 0.5
 
-mosaic: 0.7
-# mixup: 0.3
-# copy_paste: 0.1
+mosaic: 0.5
 
 # Detection parameters
 conf: 0.01
 iou: 0.6
-# max_det: 500
 
 # Cache
 cache: ram
