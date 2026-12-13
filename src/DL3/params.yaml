@@ -1,7 +1,8 @@
 # Training parameters
-epochs: 5
-batch: 4
-imgsz: 480
+epochs: 100
+patience: 25
+batch: 2
+imgsz: 640
 lr0: 0.01
 optimizer: auto
 device: "0"
@@ -30,7 +31,7 @@ copy_paste: 0.1
 # Detection parameters
 conf: 0.25
 iou: 0.6
-max_det: 500
+# max_det: 500
 
 # Cache
 cache: ram
