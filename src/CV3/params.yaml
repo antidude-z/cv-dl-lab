@@ -1,9 +1,8 @@
 # Training parameters
-epochs: 15
+epochs: 30
 patience: 40
-batch: 16
-imgsz: 128
-# lr0: 0.01
+batch: 32
+imgsz: 64
 optimizer: auto
 device: "0"
 
