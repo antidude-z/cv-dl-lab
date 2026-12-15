@@ -5,6 +5,7 @@ batch: 48
 imgsz: 64
 optimizer: auto
 device: "0"
+mask_ratio: 1
 
 # Logging
 workers: 8
